@@ -31,3 +31,7 @@
 
 [push]
 	autoSetupRemote = true
+
+[alias]
+	bare-clone = "!~/.config/git/scripts/bare_clone.sh"
+	worktree-remote = "!~/.config/git/scripts/worktree_remote.sh"
