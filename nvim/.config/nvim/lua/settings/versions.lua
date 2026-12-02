@@ -47,7 +47,7 @@ return {
 	plenary = "b9fd522", -- Utility functions for plugins. Mostly a dependency
 	rainbow_delimiters = "b81d594",
 	obsidian = "84ca672",
-	render_markdown = "b2b1353",
+	render_markdown = "d0eec75",
 	smart_splits = "289971c",
 	snacks = "e6fd58c",
 	sqlite_lua = "50092d6",

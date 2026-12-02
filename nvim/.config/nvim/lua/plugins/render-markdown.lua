@@ -18,6 +18,7 @@ return {
 			{ group = "RenderMarkdownH5Bg", value = { fg = "#56b6c2" } },
 			{ group = "RenderMarkdownH6Bg", value = { fg = "#e06c75" } },
 			{ group = "RenderMarkdownInlineHighlight", value = { fg = "#e5c07b", bold = true } },
+			{ group = "@markup.link.label.markdown_inline", value = { link = "@function" } },
 		})
 
 		return {
@@ -103,6 +104,10 @@ return {
 				-- | background | optional override for the background                  |
 				-- | foreground | optional override for the foreground                  |
 				custom = {},
+			},
+			pipe_table = {
+				-- Fit wide tables to the window by wrapping individual cells.
+				wrap = true,
 			},
 		}
 	end,
