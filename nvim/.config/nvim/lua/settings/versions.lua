@@ -10,7 +10,7 @@ return {
 	codecompanion = "b1cbe52",
 	codediff = "1739102",
 	conform = "cde4da5",
-	flash = "fcea7ff",
+	flash = "5f0f270",
 	gitsigns = "20ad441",
 	goto_preview = "d2d6923",
 	haunt = "a614d90",
