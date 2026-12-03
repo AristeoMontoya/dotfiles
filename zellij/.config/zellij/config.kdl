@@ -396,8 +396,14 @@ plugins {
     zjstatus location="file:~/.config/zellij/plugins/zjstatus.wasm" {
         format_center ""
         format_left "{pipe_lock_pill}#[fg=#282C34,bg=#98C379,bold] {session} #[bg=#282C34]{tabs}"
-        format_right ""
+        format_right "{command_attention}"
         format_space "#[bg=#282C34]"
+        // Agent status (needs input / failed / done) from the zellij 0.46 attention tracker
+        // zjstatus runs commands without a shell, so sh expands $HOME
+        command_attention_command "sh -c '$HOME/.config/zellij/scripts/attention.sh'"
+        command_attention_format "#[bg=#282C34]{stdout}"
+        command_attention_interval "2"
+        command_attention_rendermode "dynamic"
         pipe_lock_pill_format "{output}"
         pipe_lock_pill_rendermode "raw"
         tab_active " #[fg=#282C34,bg=#61AFEF,bold] {index}:{name} {sync_indicator}{floating_indicator}"
