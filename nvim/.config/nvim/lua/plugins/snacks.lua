@@ -36,6 +36,33 @@ return {
 					underline = false,
 				},
 			},
+			image = {
+				enabled = true,
+				-- snacks marks zellij as unsupported; zellij has no unicode placeholders yet
+				-- (zellij PR #5878), so skip inline and show images in a float instead
+				force = true,
+				doc = { inline = false, float = true },
+				-- Obsidian embeds (![[name.png]]) are resolved by name across the vault, which
+				-- snacks can't do on its own. Nil when obsidian.nvim isn't loaded or the file
+				-- isn't a note, so snacks falls back to its default resolution.
+				resolve = function(file, src)
+					local loaded, api = pcall(require, "obsidian.api")
+					if not loaded or not api.path_is_note(file) then
+						return nil
+					end
+
+					-- `_resolve` is private and searches the whole vault; the public alias only
+					-- returns the configured attachments folder.
+					local found, attachment = pcall(require, "obsidian.attachment")
+					if found then
+						local ok, path = pcall(attachment._resolve, src, { filename = file })
+						if ok and path then
+							return path
+						end
+					end
+					return api.resolve_attachment_path(src, file)
+				end,
+			},
 			input = { enabled = true },
 			picker = {
 				enabled = true,
