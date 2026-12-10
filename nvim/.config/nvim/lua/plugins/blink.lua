@@ -133,6 +133,35 @@ return {
 				},
 
 				providers = {
+					-- blink only fuzzy-matches the last word before the cursor, so for `[[a no` obsidian-ls
+					-- items are matched against "no" alone. Keep only the items containing the whole query.
+					-- Space is also made a trigger character (markdown only, see
+					-- completion.trigger.show_on_blocked_trigger_characters) so the menu survives it.
+					-- https://github.com/Saghen/blink.cmp/issues/836
+					lsp = {
+						override = {
+							get_trigger_characters = function(self)
+								local chars = self:get_trigger_characters()
+								if vim.bo.filetype == "markdown" then
+									table.insert(chars, " ")
+								end
+								return chars
+							end,
+						},
+						transform_items = function(ctx, items)
+							if vim.bo[ctx.bufnr].filetype ~= "markdown" then
+								return items
+							end
+							local query = ctx.line:sub(1, ctx.cursor[2]):match("%[%[([^%]#^|]*)$")
+							if not query or not query:find("%s") then
+								return items
+							end
+							query = query:lower()
+							return vim.tbl_filter(function(item)
+								return (item.filterText or item.label):lower():find(query, 1, true) ~= nil
+							end, items)
+						end,
+					},
 					-- lazydev: score_offset = 100 replicates group_index = 0 from cmp
 					-- (always surfaces above LSP items for Lua files).
 					lazydev = {
@@ -157,6 +186,14 @@ return {
 			completion = {
 				ghost_text = {
 					enabled = true,
+				},
+				trigger = {
+					show_on_blocked_trigger_characters = function()
+						if vim.bo.filetype == "markdown" then
+							return {}
+						end
+						return { " ", "\n", "\t" }
+					end,
 				},
 				list = {
 					selection = {

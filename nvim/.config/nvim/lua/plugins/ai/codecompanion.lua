@@ -20,7 +20,7 @@ return {
 				adapter = "cursor_cli",
 
 				tools = {
-					["insert_edit_into_file"] = {
+					["edit_file"] = {
 						opts = {
 							require_approval_before = true,
 						},
