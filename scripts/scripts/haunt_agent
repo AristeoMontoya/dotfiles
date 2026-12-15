@@ -8,11 +8,16 @@
 #
 # Usage:
 #   haunt_agent --tasks [--file PATH]
-#       List bookmarks whose note starts with "ai:" as "file:line<TAB>[id]<TAB>note".
+#       List pending bookmarks as "file:line[-end]<TAB>[id]<TAB>note". A note is
+#       pending when its last "ai:" line comes after its last "agent:" line
+#       (the "ai:" line may follow plain text), so answered tasks disappear until
+#       the user appends a new "ai:" line. Range bookmarks (haunt versions with
+#       end_line) print as file:start-end.
 #
 #   haunt_agent --respond [--file PATH] <bookmark-id> <one-sentence reply>
-#       Append "agent: <reply>" as a new line on that bookmark's note.
-#       Run :HauntReload in Neovim afterwards to see it.
+#       Append "agent: <reply>" as a new line on that bookmark's note. Neovim
+#       reloads the bookmarks file on its own (see watch_bookmarks_dir in
+#       nvim/.config/nvim/lua/plugins/haunt.lua).
 set -euo pipefail
 
 usage() {
@@ -58,12 +63,17 @@ case "$cmd" in
 		echo "haunt_agent: no bookmarks file for this project/branch ($bookmarks_file)" >&2
 		exit 0
 	fi
+	# Notes store line breaks as a literal "\n" (see --respond below).
 	jq -r --arg root "$root" '
+    def last_idx(prefix):
+      [ .note | split("\\n") | to_entries[]
+        | select(.value | sub("^\\s+"; "") | startswith(prefix)) | .key ]
+      | max // -1;
     .bookmarks
-    | map(select(.note | startswith("ai:")))
+    | map(select(last_idx("ai:") > last_idx("agent:")))
     | sort_by(.file, .line)
     | .[]
-    | "\($root)/\(.file):\(.line)\t[\(.id)]\t\(.note)"
+    | "\($root)/\(.file):\(.line)\(if .end_line then "-\(.end_line)" else "" end)\t[\(.id)]\t\(.note)"
   ' "$bookmarks_file"
 	;;
 --respond)
@@ -92,7 +102,7 @@ case "$cmd" in
 	jq --arg id "$id" --arg reply "agent: $reply" '
     .bookmarks |= map(
       if .id == $id
-      then .note = .note + "\\n" + $reply
+      then .note = .note + "\\n" + ($reply | gsub("\n"; "\\n"))
       else .
       end
     )
@@ -100,7 +110,7 @@ case "$cmd" in
 
 	mv "$tmp" "$bookmarks_file"
 	trap - EXIT
-	echo "haunt_agent: appended reply to bookmark $id (run :HauntReload in Neovim to see it)"
+	echo "haunt_agent: appended reply to bookmark $id"
 	;;
 *)
 	usage
