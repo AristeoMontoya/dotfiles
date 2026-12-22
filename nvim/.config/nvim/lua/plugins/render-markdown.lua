@@ -1,41 +1,24 @@
 local versions = require("settings.versions")
 
--- Share of the heading's foreground color mixed into the Normal background
-local HEADING_BG_ALPHA = 0.2
-
--- Same palette as the Obsidian headers snippet (.obsidian/snippets/headers.css)
-local HEADING_COLORS = { "#c678dd", "#e5c07b", "#61afef", "#98c379", "#56b6c2", "#e06c75" }
-
-local function set_heading_colors()
-	for level, color in ipairs(HEADING_COLORS) do
-		-- The plugin only uses its own group for the icon and sign; the text is treesitter's
-		vim.api.nvim_set_hl(0, "RenderMarkdownH" .. level, { fg = color })
-		vim.api.nvim_set_hl(0, "@markup.heading." .. level .. ".markdown", { fg = color, bold = true })
-	end
-	require("utils.color").set_tinted_backgrounds("RenderMarkdownH", #HEADING_COLORS, HEADING_BG_ALPHA)
-end
-
+-- Highlight overrides live in ftplugin/markdown.lua
 return {
 	"MeanderingProgrammer/render-markdown.nvim",
 	commit = versions.render_markdown,
 	ft = { "markdown", "codecompanion" },
 	config = function(_, opts)
 		require("render-markdown").setup(opts)
-		-- The plugin defines its H<n> groups during setup, so override afterwards
-		set_heading_colors()
-		vim.api.nvim_create_autocmd("ColorScheme", { callback = set_heading_colors })
+
+		-- The plugin caches colors derived from its groups (e.g. the bar next to the code
+		-- language is drawn with the border's bg as fg). The overrides in ftplugin/markdown.lua
+		-- can land after it rendered, so regenerate them once every handler has run.
+		local group = vim.api.nvim_create_augroup("RenderMarkdownDerivedColors", { clear = true })
+		local function reload_colors()
+			vim.schedule(require("render-markdown.core.colors").reload)
+		end
+		vim.api.nvim_create_autocmd("FileType", { group = group, pattern = "markdown", callback = reload_colors })
+		vim.api.nvim_create_autocmd("ColorScheme", { group = group, callback = reload_colors })
 	end,
 	opts = function()
-		local hl_status, set_highlights = pcall(require, "utils.register_highlights")
-		if not hl_status then
-			return
-		end
-
-		set_highlights({
-			{ group = "RenderMarkdownInlineHighlight", value = { fg = "#e5c07b", bold = true } },
-			{ group = "@markup.link.label.markdown_inline", value = { link = "@function" } },
-		})
-
 		return {
 			bullet = {
 				icons = { "·" },
