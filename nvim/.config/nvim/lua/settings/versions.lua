@@ -27,6 +27,7 @@ return {
 	neotest = "27bf921",
 	neotest_dap_go = "b442115",
 	neotest_golang = "328186b",
+	no_neck_pain = "c8fd094", -- v3.0.8
 	nvim_autopairs = "3172f40",
 	nvim_base16 = "b336f40",
 	nvim_cmp = "1e1900b",

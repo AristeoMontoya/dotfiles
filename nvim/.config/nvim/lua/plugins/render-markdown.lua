@@ -1,9 +1,30 @@
 local versions = require("settings.versions")
 
+-- Share of the heading's foreground color mixed into the Normal background
+local HEADING_BG_ALPHA = 0.2
+
+-- Same palette as the Obsidian headers snippet (.obsidian/snippets/headers.css)
+local HEADING_COLORS = { "#c678dd", "#e5c07b", "#61afef", "#98c379", "#56b6c2", "#e06c75" }
+
+local function set_heading_colors()
+	for level, color in ipairs(HEADING_COLORS) do
+		-- The plugin only uses its own group for the icon and sign; the text is treesitter's
+		vim.api.nvim_set_hl(0, "RenderMarkdownH" .. level, { fg = color })
+		vim.api.nvim_set_hl(0, "@markup.heading." .. level .. ".markdown", { fg = color, bold = true })
+	end
+	require("utils.color").set_tinted_backgrounds("RenderMarkdownH", #HEADING_COLORS, HEADING_BG_ALPHA)
+end
+
 return {
 	"MeanderingProgrammer/render-markdown.nvim",
 	commit = versions.render_markdown,
 	ft = { "markdown", "codecompanion" },
+	config = function(_, opts)
+		require("render-markdown").setup(opts)
+		-- The plugin defines its H<n> groups during setup, so override afterwards
+		set_heading_colors()
+		vim.api.nvim_create_autocmd("ColorScheme", { callback = set_heading_colors })
+	end,
 	opts = function()
 		local hl_status, set_highlights = pcall(require, "utils.register_highlights")
 		if not hl_status then
@@ -11,17 +32,14 @@ return {
 		end
 
 		set_highlights({
-			{ group = "RenderMarkdownH1Bg", value = { fg = "#c678dd" } },
-			{ group = "RenderMarkdownH2Bg", value = { fg = "#e5c07b" } },
-			{ group = "RenderMarkdownH3Bg", value = { fg = "#61afef" } },
-			{ group = "RenderMarkdownH4Bg", value = { fg = "#98c379" } },
-			{ group = "RenderMarkdownH5Bg", value = { fg = "#56b6c2" } },
-			{ group = "RenderMarkdownH6Bg", value = { fg = "#e06c75" } },
 			{ group = "RenderMarkdownInlineHighlight", value = { fg = "#e5c07b", bold = true } },
 			{ group = "@markup.link.label.markdown_inline", value = { link = "@function" } },
 		})
 
 		return {
+			bullet = {
+				icons = { "·" },
+			},
 			heading = {
 				enabled = true,
 				-- Additional modes to render headings.

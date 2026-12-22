@@ -15,6 +15,9 @@ return {
 			legacy_commands = false,
 			-- Lets quick_switch match notes by alias
 			cache = { enabled = true },
+			-- Its conceal marks on bullets/checkboxes clash with render-markdown's, which already draws them.
+			-- vim.NIL is how obsidian.nvim removes a default
+			ui = { bullets = vim.NIL, checkboxes = vim.NIL },
 			-- The managed frontmatter always adds an `id`, so don't let the plugin write it
 			frontmatter = { enabled = false },
 			callbacks = {
