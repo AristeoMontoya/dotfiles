@@ -16,8 +16,17 @@
 #    pattern check instead of one jq -e per session.
 # Every session is queried by name instead of relying on $ZELLIJ_SESSION_NAME,
 # since commands run by the plugin don't get a reliable session environment.
+#  - Every zellij call runs in the background with a ~2s limit (zsh/zselect is a
+#    builtin sleep, there is no portable `timeout`): a wedged session server just
+#    drops out of that cycle instead of hanging the refresh and, with it, every
+#    other instance waiting on the lock.
+#  - The lock is judged by its own age and holds its owner's pid, so a slow or
+#    stuck refresh isn't taken over early and a takeover isn't undone by the
+#    previous owner's exit.
 zmodload zsh/datetime
-zmodload -F zsh/files b:mkdir b:mv b:rmdir 2>/dev/null
+zmodload zsh/zselect
+zmodload -F zsh/files b:mkdir b:mv b:rm b:rmdir 2>/dev/null
+zmodload -F zsh/stat b:zstat 2>/dev/null
 
 readonly TTL=4 # keep below command_attention_interval so one instance refreshes per cycle
 readonly STALE_LOCK=30
@@ -39,22 +48,68 @@ if ((EPOCHSECONDS - cached_at < TTL)); then
 fi
 
 # Another instance is refreshing: serve the previous result rather than pile on.
-# A lock left behind by a killed run is cleared once the cache is clearly outdated.
+# A lock left behind by a killed run is cleared once the lock itself is old.
 if ! mkdir $lock 2>/dev/null; then
-	if ((EPOCHSECONDS - cached_at < STALE_LOCK)); then
+	zstat -A lock_mtime +mtime -- $lock 2>/dev/null
+	if ((${#lock_mtime} && EPOCHSECONDS - lock_mtime[1] < STALE_LOCK)); then
 		print -r -- $cached
 		exit
 	fi
-	rmdir $lock 2>/dev/null
-	mkdir $lock 2>/dev/null
+	rm -rf -- $lock 2>/dev/null
+	if ! mkdir $lock 2>/dev/null; then
+		print -r -- $cached
+		exit
+	fi
 fi
-trap 'rmdir $lock 2>/dev/null' EXIT
+: >$lock/$$
+
+typeset -a pids killed
+cleanup() {
+	((${#pids})) && kill $pids 2>/dev/null
+	# After a takeover the lock (and our pid file) is gone or belongs to someone else
+	[[ -e $lock/$$ ]] && rm -rf -- $lock
+}
+trap cleanup EXIT
+
+# Waits for the background queries, killing whatever is still running after ~2s
+wait_queries() {
+	local i p
+	killed=()
+	for ((i = 0; i < 40; i++)); do
+		for p in $pids; do
+			kill -0 $p 2>/dev/null || pids=(${pids:#$p})
+		done
+		((${#pids})) || return
+		zselect -t 5
+	done
+	killed=($pids)
+	kill $pids 2>/dev/null
+	pids=()
+}
+
+# Query output goes to files inside the lock dir, which the cleanup removes
+zellij list-sessions --no-formatting >$lock/sessions 2>/dev/null &
+pids=($!)
+wait_queries
 
 all=
-for line in ${(f)"$(zellij list-sessions --no-formatting 2>/dev/null)"}; do
-	[[ $line == *"(EXITED"* ]] && continue
-	# "<name> [Created ... ago] (current)": names can contain spaces
-	panes=$(zellij --session ${line%% \[Created *} action list-panes --all --json 2>/dev/null)
+typeset -A pid_of
+n=0
+if ((!${#killed})); then
+	for line in ${(f)"$(<$lock/sessions)"}; do
+		[[ $line == *"(EXITED"* ]] && continue
+		((n++))
+		# "<name> [Created ... ago] (current)": names can contain spaces
+		zellij --session ${line%% \[Created *} action list-panes --all --json >$lock/panes$n 2>/dev/null &
+		pids+=($!)
+		pid_of[$n]=$!
+	done
+	wait_queries
+fi
+
+for ((i = 1; i <= n; i++)); do
+	((${killed[(Ie)${pid_of[$i]}]})) && continue
+	panes=$(<$lock/panes$i 2>/dev/null)
 	[[ $panes == \[* ]] && all+=$panes$'\n'
 done
 
